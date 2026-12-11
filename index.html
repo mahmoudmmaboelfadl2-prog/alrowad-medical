@@ -203,7 +203,7 @@ function visitToForm(v){
   return f;
 }
 function newVisit(){return {eng:'',date:today(),place:'',cash:'',prod:[{pid:'',qty:'1'}],exp:[{note:'',amt:''}]};}
-var ui={editPayout:null,editVisit:null,formOpen:false,editId:null,restock:null,confirm:null,sub:'short',orderForm:false,q:'',busy:false,act:false,contactEditId:null,contactQ:'',vf:{m:newVisit()}};
+var ui={editPayout:null,editVisit:null,formOpen:false,editId:null,restock:null,confirm:null,sub:'short',orderForm:false,q:'',busy:false,act:false,contactEditId:null,contactQ:'',repairEditId:null,repairQ:'',vf:{m:newVisit()}};
 
 /* ---------- helpers ---------- */
 function $(s,r){return (r||document).querySelector(s);}
@@ -717,23 +717,26 @@ function vContacts(){
 function vRepairs(){
   var rows=S.orders.filter(function(x){return String(x.id).indexOf('repair_')===0;}).sort(byDateDesc);
   var q=String(ui.repairQ||'').trim().toLowerCase();
-  if(q)rows=rows.filter(function(x){return [x.customer,x.phone,x.device,x.serial].some(function(v){return String(v||'').toLowerCase().indexOf(q)>=0;});});
-  var h='<section class="card form"><h2>تسجيل إصلاح جديد</h2><form data-form="repair" class="form" novalidate>'+
-    '<label class="field"><span>اسم العميل</span><input id="rp-customer" required autocomplete="name" placeholder="اسم العميل"></label>'+
-    '<label class="field"><span>رقم تليفون العميل</span><input id="rp-phone" required type="tel" inputmode="tel" placeholder="رقم التليفون"></label>'+
-    '<label class="field"><span>اسم الجهاز</span><input id="rp-device" required placeholder="اسم الجهاز"></label>'+
-    '<label class="field"><span>الرقم المسلسل (اختياري)</span><input id="rp-serial" placeholder="Serial Number"></label>'+
-    '<div class="row"><label class="field"><span>سعر التكلفة (ج.م)</span><input id="rp-cost" type="number" inputmode="decimal" min="0" step="any" required placeholder="0"></label>'+
-    '<label class="field"><span>سعر قطعة الغيار (ج.م)</span><input id="rp-spare" type="number" inputmode="decimal" min="0" step="any" value="0" placeholder="0"></label></div>'+
-    '<label class="field"><span>سعر الإصلاح أو التوريد (ج.م)</span><input id="rp-price" type="number" inputmode="decimal" min="0" step="any" required placeholder="0"></label>'+
-    '<button class="btn" type="submit">حفظ الإصلاح</button></form></section>';
+  if(q)rows=rows.filter(function(x){return [x.customer,x.phone,x.device,x.serial,x.engineer].some(function(v){return String(v||'').toLowerCase().indexOf(q)>=0;});});
+  var editing=ui.repairEditId?S.orders.find(function(x){return x.id===ui.repairEditId;}):null;
+  var v=editing||{customer:'',phone:'',device:'',serial:'',cost:'',spare:0,price:'',engineer:'a'};
+  var h='<section class="card form"><h2>'+(editing?'تعديل بيانات الإصلاح':'تسجيل إصلاح جديد')+'</h2><form data-form="repair" class="form" novalidate>'+
+    '<label class="field"><span>اسم المهندس المسؤول</span><select id="rp-engineer"><option value="a"'+(v.engineer==='a'?' selected':'')+'>'+esc(S.names.a||'محمود محمد')+'</option><option value="b"'+(v.engineer==='b'?' selected':'')+'>'+esc(S.names.b||'محمود عبد الرحيم')+'</option></select></label>'+
+    '<label class="field"><span>اسم العميل</span><input id="rp-customer" required autocomplete="name" value="'+esc(v.customer)+'" placeholder="اسم العميل"></label>'+
+    '<label class="field"><span>رقم تليفون العميل</span><input id="rp-phone" required type="tel" inputmode="tel" value="'+esc(v.phone)+'" placeholder="رقم التليفون"></label>'+
+    '<label class="field"><span>اسم الجهاز</span><input id="rp-device" required value="'+esc(v.device)+'" placeholder="اسم الجهاز"></label>'+
+    '<label class="field"><span>الرقم المسلسل (اختياري)</span><input id="rp-serial" value="'+esc(v.serial)+'" placeholder="Serial Number"></label>'+
+    '<div class="row"><label class="field"><span>سعر التكلفة (ج.م)</span><input id="rp-cost" type="number" inputmode="decimal" min="0" step="any" required value="'+esc(v.cost)+'" placeholder="0"></label>'+
+    '<label class="field"><span>سعر قطعة الغيار (ج.م)</span><input id="rp-spare" type="number" inputmode="decimal" min="0" step="any" value="'+esc(v.spare)+'" placeholder="0"></label></div>'+
+    '<label class="field"><span>سعر الإصلاح أو التوريد (ج.م)</span><input id="rp-price" type="number" inputmode="decimal" min="0" step="any" required value="'+esc(v.price)+'" placeholder="0"></label>'+
+    '<div class="actions"><button class="btn" type="submit">'+(editing?'حفظ التعديلات':'حفظ الإصلاح')+'</button>'+(editing?'<button class="btn ghost" type="button" data-act="repair-edit-cancel">إلغاء</button>':'')+'</div></form></section>';
   h+='<div class="bar"><input id="repair-q" type="search" placeholder="ابحث باسم العميل أو التليفون أو الجهاز أو المسلسل" autocomplete="off" value="'+esc(q)+'"></div>';
   h+='<div class="sec-head"><h2>سجل الإصلاحات</h2><span class="hint">'+rows.length+' عملية</span></div>';
   if(!rows.length)h+=emptyBlock(q?'مفيش نتائج للبحث':'لسه مفيش إصلاحات','سجّل أول عملية إصلاح من النموذج الموجود فوق.','');
   else h+='<div class="list">'+rows.map(function(x){
-    var key='orders:'+x.id,id=esc(x.id),foot=ui.confirm===key?'<span class="ask">تحذف عملية الإصلاح؟</span><button class="btn sm danger solid" data-act="do-del" data-coll="orders" data-id="'+id+'">أيوه احذف</button><button class="btn sm ghost" data-act="cancel-ask">إلغاء</button>':'<button class="btn sm ghost danger" data-act="ask" data-key="'+key+'">حذف</button>';
+    var key='orders:'+x.id,id=esc(x.id),foot=ui.confirm===key?'<span class="ask">تحذف عملية الإصلاح؟</span><button class="btn sm danger solid" data-act="do-del" data-coll="orders" data-id="'+id+'">أيوه احذف</button><button class="btn sm ghost" data-act="cancel-ask">إلغاء</button>':'<button class="btn sm ghost" data-act="repair-edit" data-id="'+id+'">تعديل</button><button class="btn sm ghost danger" data-act="ask" data-key="'+key+'">حذف</button>';
     return '<article class="card prod"><div class="prod-head"><h3>'+esc(x.customer)+'</h3><span class="chip">'+esc(dlabel(x.date))+'</span></div>'+
-      '<p class="hint">'+esc(x.phone)+' · '+esc(x.device)+(x.serial?' · مسلسل: '+esc(x.serial):'')+'</p>'+
+      '<p class="hint">المهندس: '+esc(x.engineerName||(x.engineer==='b'?S.names.b:S.names.a))+' · '+esc(x.phone)+' · '+esc(x.device)+(x.serial?' · مسلسل: '+esc(x.serial):'')+'</p>'+
       '<dl class="prices"><div><dt>التكلفة</dt><dd>'+money(x.cost)+'</dd></div><div><dt>قطعة الغيار</dt><dd>'+money(x.spare)+'</dd></div><div><dt>سعر الإصلاح/التوريد</dt><dd>'+money(x.price)+'</dd></div></dl>'+
       '<p class="hint">صافي العملية: '+money((+x.price||0)-(+x.cost||0)-(+x.spare||0))+'</p><div class="acts">'+foot+'</div></article>';
   }).join('')+'</div>';
@@ -920,15 +923,17 @@ function submitVisit(k){
   });
 }
 function submitRepair(){
-  var customer=$('#rp-customer').value.trim(),phone=$('#rp-phone').value.trim(),device=$('#rp-device').value.trim(),serial=$('#rp-serial').value.trim();
+  var customer=$('#rp-customer').value.trim(),phone=$('#rp-phone').value.trim(),device=$('#rp-device').value.trim(),serial=$('#rp-serial').value.trim(),engineer=$('#rp-engineer').value;
   var cost=num($('#rp-cost').value),spare=$('#rp-spare').value===''?0:num($('#rp-spare').value),price=num($('#rp-price').value);
   if(!customer||!phone||!device){toast('اكتب اسم العميل ورقم التليفون واسم الجهاز');return;}
   if(!(cost>=0)||!(spare>=0)||!(price>=0)){toast('راجع أسعار التكلفة وقطعة الغيار والإصلاح');return;}
   run(async function(){
-    var id='repair_'+uid();
-    await put('orders',id,{kind:'repair',customer:customer,phone:phone,device:device,serial:serial,cost:cost,spare:spare,price:price,date:today(),createdAt:Date.now()});
-    await logAct('سجّل إصلاح للعميل '+customer+' - '+device+' بقيمة '+fmt(price)+' ج.م');
-    render(true);toast('اتسجلت عملية الإصلاح');
+    var editing=ui.repairEditId,old=editing?S.orders.find(function(x){return x.id===editing;}):null;
+    var data={kind:'repair',customer:customer,phone:phone,device:device,serial:serial,engineer:engineer,engineerName:S.names[engineer]||'',cost:cost,spare:spare,price:price,date:old?old.date:today(),createdAt:old?old.createdAt:Date.now(),updatedAt:Date.now()};
+    if(old)await patch('orders',editing,data);
+    else await put('orders','repair_'+uid(),data);
+    await logAct((old?'عدّل إصلاح العميل ':'سجّل إصلاح للعميل ')+customer+' - '+device+' بواسطة '+(S.names[engineer]||'')+' بقيمة '+fmt(price)+' ج.م');
+    ui.repairEditId=null;render(true);toast(old?'اتحفظت التعديلات':'اتسجلت عملية الإصلاح');
   });
 }
 function submitOrder(){
@@ -1071,6 +1076,8 @@ document.body.addEventListener('click',function(e){
   }
   else if(a==='clear-ex'){clearExamples();}
   else if(a==='range-reset'){range={from:'',to:''};render(true);}
+  else if(a==='repair-edit'){ui.repairEditId=id;ui.confirm=null;render(true);focusId('rp-customer');}
+  else if(a==='repair-edit-cancel'){ui.repairEditId=null;render(true);}
   else if(a==='contact-cancel'){ui.contactEditId=null;render(true);}
   else if(a==='contact-edit'){ui.contactEditId=id;ui.confirm=null;render(true);focusId('ct-name');}
   else if(a==='contact-ask-delete'){ui.confirm='engineers:'+id;render(true);}
