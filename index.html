@@ -167,6 +167,7 @@ input::placeholder{color:var(--muted)}
     <div class="brand">الرواد للأجهزة الطبية<small>حسابات المخزن والمهندسين</small></div>
     <div class="tools">
       <button class="btn sm ghost" id="actbtn" data-act="toggle-act" hidden>النشاط</button>
+      <button class="btn sm ghost" id="logoutbtn" data-act="logout" hidden>تسجيل الخروج</button>
       <span class="sync" id="sync"><i class="dot load"></i><span>جاري التحميل</span></span>
     </div>
   </header>
@@ -951,7 +952,8 @@ function focusId(id){var el=document.getElementById(id);if(el)el.focus();}
 document.body.addEventListener('click',function(e){
   var t=e.target.closest('[data-act]');if(!t)return;
   var a=t.dataset.act,id=t.dataset.id,k=t.dataset.k,i=+t.dataset.i;
-  if(a==='go'){go(t.dataset.view);}
+  if(a==='logout'){var lb=t;lb.disabled=true;window.rowadSupabase.auth.signOut().then(function(r){if(r.error)throw r.error;}).catch(function(err){toast('تعذر تسجيل الخروج: '+(err.message||''));lb.disabled=false;});}
+  else if(a==='go'){go(t.dataset.view);}
   else if(a==='new-product'){ui.formOpen=true;ui.editId=null;render(true);focusId('pf-name');}
   else if(a==='edit-product'){ui.editId=id;ui.formOpen=true;render(true);var g=$('#pf-name');if(g){g.scrollIntoView({block:'center'});g.focus();}}
   else if(a==='form-cancel'){ui.formOpen=false;ui.editId=null;render(true);}
