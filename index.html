@@ -143,7 +143,7 @@ input::placeholder{color:var(--muted)}
 .vlists ul{margin:0;padding-inline-start:16px}
 .vlists li{overflow-wrap:anywhere}
 .vlists small{color:var(--muted)}
-.tabs{position:fixed;inset-inline:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);
+.tabs{position:fixed;inset-inline:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 .tab{min-height:58px;min-width:0;border:0;border-top:3px solid transparent;background:none;color:var(--muted);font:600 .7rem var(--font-b);padding:6px 2px;cursor:pointer;display:grid;place-items:center;overflow:hidden}
 .tab span{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;text-align:center;padding-inline:2px}
@@ -184,11 +184,11 @@ document.documentElement.setAttribute('dir','rtl');
 document.documentElement.setAttribute('lang','ar');
 
 var AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-var VIEWS=['stock','short','eng','exp'];
+var VIEWS=['stock','short','eng','exp','contacts'];
 var COLLS=['products','ops','expenses','visits','moves','orders','payouts'];
 var LS='rowad-medical-v1';
 var VISIT_OPT='__visit',EXT_OPT='__ext';
-var S={products:[],ops:[],expenses:[],visits:[],moves:[],orders:[],payouts:[],activity:[],people:{},names:{a:'محمود ابو الفضل',b:'محمود عبد الرحيم'}};
+var S={products:[],ops:[],expenses:[],visits:[],moves:[],orders:[],payouts:[],activity:[],engineers:[],people:{},names:{a:'محمود ابو الفضل',b:'محمود عبد الرحيم'}};
 var mode='loading',dbh=null,slow=false,loaded=false;
 var userNs=null,myId=null,pageStart=Date.now(),firstAct=true,actSeenAt=0,mine={};
 var view='stock',range={from:'',to:''};
@@ -203,7 +203,7 @@ function visitToForm(v){
   return f;
 }
 function newVisit(){return {eng:'',date:today(),place:'',cash:'',prod:[{pid:'',qty:'1'}],exp:[{note:'',amt:''}]};}
-var ui={editPayout:null,editVisit:null,formOpen:false,editId:null,restock:null,confirm:null,sub:'short',orderForm:false,q:'',busy:false,act:false,vf:{m:newVisit()}};
+var ui={editPayout:null,editVisit:null,formOpen:false,editId:null,restock:null,confirm:null,sub:'short',orderForm:false,q:'',busy:false,act:false,contactEditId:null,contactQ:'',vf:{m:newVisit()}};
 
 /* ---------- helpers ---------- */
 function $(s,r){return (r||document).querySelector(s);}
@@ -261,11 +261,11 @@ function loadLocal(){
     var raw=localStorage.getItem(LS);
     if(raw){var d=JSON.parse(raw);
       COLLS.forEach(function(k){if(Array.isArray(d[k]))S[k]=d[k];});
-      if(d.names)S.names=Object.assign(S.names,d.names);}
+      if(d.names)S.names=Object.assign(S.names,d.names);if(Array.isArray(d.engineers))S.engineers=d.engineers;}
   }catch(e){}
 }
 function saveLocal(){
-  try{localStorage.setItem(LS,JSON.stringify({products:S.products,ops:S.ops,expenses:S.expenses,visits:S.visits,moves:S.moves,orders:S.orders,payouts:S.payouts,names:S.names}));}catch(e){}
+  try{localStorage.setItem(LS,JSON.stringify({products:S.products,ops:S.ops,expenses:S.expenses,visits:S.visits,moves:S.moves,orders:S.orders,payouts:S.payouts,names:S.names,engineers:S.engineers}));}catch(e){}
 }
 async function put(coll,id,data){
   if(mode==='db'){await dbh.collection(coll).doc(id).set(data);return;}
@@ -286,6 +286,10 @@ async function del(coll,id){
 }
 async function saveNames(){
   if(mode==='db'){await dbh.doc('settings/names').set({a:S.names.a,b:S.names.b});return;}
+  saveLocal();
+}
+async function saveEngineers(){
+  if(mode==='db'){await dbh.doc('settings/engineers').set({items:S.engineers});return;}
   saveLocal();
 }
 async function logAct(text){
@@ -341,6 +345,7 @@ function subscribe(){
     if(snap.exists){var d=snap.data();S.names={a:d.a||'محمود ابو الفضل',b:d.b||'محمود عبد الرحيم'};}
     scheduleRender();
   },onErr);
+  dbh.doc('settings/engineers').onSnapshot(function(snap){if(snap.exists){var d=snap.data();S.engineers=Array.isArray(d.items)?d.items:[];}scheduleRender();},onErr);
   dbh.collection('activity').orderBy('at','desc').limit(50).onSnapshot(function(snap){
     S.activity=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
     snap.docChanges().forEach(function(c){
@@ -689,7 +694,27 @@ function vExp(){
   }).join('')+'</div>';
   return h;
 }
-var RENDER={'stock':vStock,'short':vShort,'eng':vEng,'exp':vExp};
+function vContacts(){
+  var q=ui.contactQ.trim().toLowerCase();
+  var rows=S.engineers.slice().filter(function(x){return !q||[x.name,x.company,x.phone,x.specialty].some(function(v){return String(v||'').toLowerCase().indexOf(q)>=0;});}).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'ar');});
+  var editing=ui.contactEditId?S.engineers.find(function(x){return x.id===ui.contactEditId;}):null;
+  var v=editing||{name:'',company:'',phone:'',specialty:''};
+  var h='<section class="card form"><h2>'+(editing?'تعديل بيانات مهندس':'إضافة مهندس جديد')+'</h2><form data-form="contact" class="form" novalidate>'+
+    '<label class="field"><span>اسم المهندس</span><input id="ct-name" required autocomplete="name" value="'+esc(v.name)+'" placeholder="اسم المهندس"></label>'+
+    '<label class="field"><span>اسم الشركة</span><input id="ct-company" required autocomplete="organization" value="'+esc(v.company)+'" placeholder="اسم الشركة"></label>'+
+    '<label class="field"><span>رقم التليفون</span><input id="ct-phone" required type="tel" inputmode="tel" value="'+esc(v.phone)+'" placeholder="01xxxxxxxxx"></label>'+
+    '<label class="field"><span>التخصص</span><input id="ct-specialty" value="'+esc(v.specialty||'')+'" placeholder="مثال: أجهزة أشعة أو معامل أو تنفس صناعي"></label>'+
+    '<div class="actions"><button class="btn" type="submit">'+(editing?'حفظ التعديل':'إضافة المهندس')+'</button>'+(editing?'<button class="btn ghost" type="button" data-act="contact-cancel">إلغاء</button>':'')+'</div></form></section>';
+  h+='<div class="bar"><input id="contact-q" type="search" placeholder="ابحث بالاسم أو الشركة أو التخصص أو الرقم" autocomplete="off" value="'+esc(ui.contactQ)+'" aria-label="بحث في أرقام المهندسين"></div>';
+  h+='<div class="sec-head"><h2>دليل المهندسين</h2><span class="hint">'+rows.length+' مهندس</span></div>';
+  if(!rows.length)h+=emptyBlock(q?'مفيش نتائج للبحث ده':'لسه مفيش مهندسين','أضف بيانات أول مهندس من النموذج الموجود فوق.','');
+  else h+='<div class="list">'+rows.map(function(x){
+    var key='engineers:'+x.id,id=esc(x.id),foot=ui.confirm===key?'<span class="ask">تحذف بيانات المهندس؟</span><button class="btn sm danger solid" data-act="contact-delete" data-id="'+id+'">أيوه احذف</button><button class="btn sm ghost" data-act="contact-cancel-delete">إلغاء</button>':'<button class="btn sm ghost" data-act="contact-edit" data-id="'+id+'">تعديل</button><button class="btn sm ghost danger" data-act="contact-ask-delete" data-id="'+id+'">حذف</button>';
+    return '<article class="card prod"><div class="prod-head"><h3>'+esc(x.name)+'</h3><span class="chip">'+esc(x.specialty||'تخصص غير محدد')+'</span></div><p class="hint">'+esc(x.company)+'</p><div class="acts"><b class="n">'+esc(x.phone)+'</b><a class="btn sm" href="tel:'+esc(String(x.phone).replace(/[^+0-9]/g,''))+'">اتصال</a></div><div class="acts">'+foot+'</div></article>';
+  }).join('')+'</div>';
+  return h;
+}
+var RENDER={'stock':vStock,'short':vShort,'eng':vEng,'exp':vExp,'contacts':vContacts};
 
 function ago(at){
   var m=Math.floor((Date.now()-at)/60000);
@@ -733,7 +758,7 @@ function restoreInputs(root,keep){
 }
 function chrome(){
   var n=shortItems().length;
-  var tabs=[['stock','المخزن'],['short','النواقص والطلبيات'],['eng','الزيارات'],['exp','المصاريف والربح']];
+  var tabs=[['stock','المخزن'],['short','النواقص والطلبيات'],['eng','الزيارات'],['exp','المصاريف والربح'],['contacts','أرقام المهندسين']];
   $('#tabs').innerHTML=tabs.map(function(t){
     return '<button class="tab" data-act="go" data-view="'+t[0]+'"'+(view===t[0]?' aria-current="page"':'')+'><span>'+esc(t[1])+(t[0]==='short'&&n?'<i class="badge">'+n+'</i>':'')+'</span></button>';
   }).join('');
@@ -891,6 +916,18 @@ function submitExpense(){
     render(true);toast('اتسجل');
   });
 }
+function submitContact(){
+  var name=$('#ct-name').value.trim(),company=$('#ct-company').value.trim(),phone=$('#ct-phone').value.trim(),specialty=$('#ct-specialty').value.trim();
+  if(!name||!company||!phone){toast('اكتب اسم المهندس والشركة ورقم التليفون');return;}
+  var editing=ui.contactEditId,id=editing||uid();
+  run(async function(){
+    var old=S.engineers.find(function(x){return x.id===id;});
+    var row={id:id,name:name,company:company,phone:phone,specialty:specialty,createdAt:old?old.createdAt:Date.now(),updatedAt:Date.now()};
+    if(old)S.engineers=S.engineers.map(function(x){return x.id===id?row:x;});else S.engineers.push(row);
+    await saveEngineers();await logAct((old?'عدّل بيانات المهندس ':'أضاف مهندسًا ')+name);
+    ui.contactEditId=null;render(true);toast(old?'اتحفظ التعديل':'اتضاف المهندس');
+  });
+}
 function submitPayout(){
   var who=$('#pay-who').value,amount=num($('#pay-amount').value);
   if(who!=='a'&&who!=='b'){toast('اختار مين استلم');return;}
@@ -997,6 +1034,11 @@ document.body.addEventListener('click',function(e){
   }
   else if(a==='clear-ex'){clearExamples();}
   else if(a==='range-reset'){range={from:'',to:''};render(true);}
+  else if(a==='contact-cancel'){ui.contactEditId=null;render(true);}
+  else if(a==='contact-edit'){ui.contactEditId=id;ui.confirm=null;render(true);focusId('ct-name');}
+  else if(a==='contact-ask-delete'){ui.confirm='engineers:'+id;render(true);}
+  else if(a==='contact-cancel-delete'){ui.confirm=null;render(true);}
+  else if(a==='contact-delete'){var ce=S.engineers.find(function(x){return x.id===id;});run(async function(){S.engineers=S.engineers.filter(function(x){return x.id!==id;});await saveEngineers();await logAct('حذف بيانات المهندس '+(ce?ce.name:''));ui.confirm=null;render(true);toast('اتحذفت بيانات المهندس');});}
 });
 var loginForm=document.getElementById('login-card');
 loginForm.addEventListener('submit',async function(e){
@@ -1018,10 +1060,12 @@ document.body.addEventListener('submit',function(e){
   else if(w==='expense')submitExpense();
   else if(w==='order')submitOrder();
   else if(w==='payout')submitPayout();
+  else if(w==='contact')submitContact();
 });
 document.body.addEventListener('input',function(e){
   var el=e.target;
   if(el.id==='q'){ui.q=el.value;render();return;}
+  if(el.id==='contact-q'){ui.contactQ=el.value;render();return;}
   if(el.dataset&&el.dataset.vf){if(setVf(el))vfPreview(el.dataset.k);return;}
   if(el.id==='pf-cost'||el.id==='pf-price'||el.id==='of-cost'||el.id==='of-ship')previews();
 });
@@ -1100,14 +1144,10 @@ render(true);
     COLLS.concat(['activity','settings']).forEach(function(coll){
       ch.on('postgres_changes', { event: '*', schema: 'public', table: coll }, function(payload){
         if(coll === 'settings'){
-          sb.from('settings').select('id,data').eq('id','names').maybeSingle().then(function(r){
-            if(!r.error && r.data){
-              (listeners['settings/names'] || []).forEach(function(fn){
-                fn({ exists: true, data: function(){ return r.data.data || {}; } });
-              });
-            }
-          });
-          return;
+          var sid=(payload.new&&payload.new.id)||(payload.old&&payload.old.id);if(!sid)return;
+          sb.from('settings').select('id,data').eq('id',sid).maybeSingle().then(function(r){
+            (listeners['settings/'+sid] || []).forEach(function(fn){fn({exists:!!r.data,data:function(){return (r.data&&r.data.data)||{};}});});
+          });return;
         }
         var added = (coll === 'activity' && payload.eventType === 'INSERT' && payload.new && payload.new.id) ? [payload.new.id] : [];
         refresh(coll, added).catch(function(){});
@@ -1169,13 +1209,15 @@ render(true);
       doc: function(path){
         return {
           set: async function(data){
-            var r = await sb.from('settings').upsert({ id: 'names', data: data }, { onConflict: 'id' });
+            var sid=String(path||'settings/names').split('/').pop();
+            var r = await sb.from('settings').upsert({ id: sid, data: data }, { onConflict: 'id' });
             if(r.error) throw r.error;
           },
           onSnapshot: function(cb, onErr){
             listeners[path] = listeners[path] || [];
             listeners[path].push(cb);
-            sb.from('settings').select('id,data').eq('id','names').maybeSingle().then(function(r){
+            var sid=String(path||'settings/names').split('/').pop();
+            sb.from('settings').select('id,data').eq('id',sid).maybeSingle().then(function(r){
               if(r.error){ if(onErr) onErr(r.error); return; }
               cb({ exists: !!r.data, data: function(){ return (r.data && r.data.data) || {}; } });
             });
