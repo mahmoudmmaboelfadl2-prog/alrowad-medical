@@ -156,7 +156,11 @@ input::placeholder{color:var(--muted)}
 .seg .badge{margin-inline-start:6px}
 @media (max-width:380px){.row{grid-template-columns:1fr}.prices{grid-template-columns:1fr 1fr}.vlists{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+#login-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:#EDF2F4;font-family:var(--font-b)}#login-screen[hidden]{display:none}#login-card{width:100%;max-width:390px;background:#fff;color:#10252C;border:1px solid #D5DFE3;border-radius:16px;padding:24px;box-shadow:0 12px 40px #10252c18}#login-card h2{margin:0 0 8px;font:700 22px var(--font-d)}#login-card p{color:#586D75;line-height:1.7;margin:0 0 18px}#login-card label{display:block;margin:12px 0 6px;font-weight:600}#login-card input{box-sizing:border-box;width:100%;padding:13px;border:1px solid #D5DFE3;border-radius:9px;font:16px var(--font-b);direction:ltr;text-align:left}#login-card button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:9px;background:#0A6C7E;color:#fff;font:600 16px var(--font-b)}#login-error{color:#B0261D;min-height:22px;margin-top:10px;line-height:1.5}body:not(.authenticated) #app,body:not(.authenticated) .tabs{visibility:hidden}
 </style>
+
+<div id="login-screen" hidden><form id="login-card"><h2>الرواد للأجهزة الطبية</h2><p>سجّل الدخول بحسابك للوصول إلى مخزون الشركة وبياناتها المشتركة.</p><label for="login-email">البريد الإلكتروني</label><input id="login-email" type="email" autocomplete="username" required><label for="login-password">كلمة المرور</label><input id="login-password" type="password" autocomplete="current-password" required><button id="login-submit" type="submit">تسجيل الدخول</button><div id="login-error" role="alert"></div></form></div>
 
 <div id="app" class="wrap" dir="rtl" lang="ar">
   <header class="top">
@@ -991,6 +995,17 @@ document.body.addEventListener('click',function(e){
   else if(a==='clear-ex'){clearExamples();}
   else if(a==='range-reset'){range={from:'',to:''};render(true);}
 });
+var loginForm=document.getElementById('login-card');
+loginForm.addEventListener('submit',async function(e){
+  e.preventDefault();
+  var btn=document.getElementById('login-submit'),err=document.getElementById('login-error');
+  btn.disabled=true;btn.textContent='جارٍ تسجيل الدخول...';err.textContent='';
+  try{
+    var result=await window.rowadSupabase.auth.signInWithPassword({email:document.getElementById('login-email').value.trim(),password:document.getElementById('login-password').value});
+    if(result.error)throw result.error;
+  }catch(ex){err.textContent=ex&&ex.message==='Invalid login credentials'?'البريد الإلكتروني أو كلمة المرور غير صحيحة.':(ex.message||'تعذر تسجيل الدخول. حاول مرة أخرى.');}
+  finally{btn.disabled=false;btn.textContent='تسجيل الدخول';}
+});
 document.body.addEventListener('submit',function(e){
   e.preventDefault();
   var f=e.target.closest('form');if(!f)return;
@@ -1170,20 +1185,37 @@ render(true);
   try{var sv=localStorage.getItem('rowad-act-seen');actSeenAt=sv?+sv:Date.now();if(!sv)localStorage.setItem('rowad-act-seen',String(actSeenAt));}catch(e){actSeenAt=Date.now();}
   myId = getDeviceId();
 
-  if(window.supabase){
-    try{
-      var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      dbh = createSupabaseDb(client);
-      mode = 'db';
-      subscribe();
-    }catch(e){
-      dbh = null;
-      mode = 'local';
-      loadLocal();
+  if(!window.supabase){
+    document.getElementById('login-screen').hidden=false;
+    document.getElementById('login-error').textContent='تعذر تحميل خدمة تسجيل الدخول. حدّث الصفحة وحاول مرة أخرى.';
+    return;
+  }
+  try{
+    var client=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+    window.rowadSupabase=client;
+    var started=false;
+    async function startForSession(session){
+      if(!session){document.body.classList.remove('authenticated');document.getElementById('login-screen').hidden=false;return;}
+      if(started)return;started=true;
+      myId=session.user.id;
+      document.getElementById('login-screen').hidden=true;
+      document.body.classList.add('authenticated');
+      dbh=createSupabaseDb(client);mode='db';subscribe();render(true);
     }
-  }else{
-    mode = 'local';
-    loadLocal();
+    var sessionResult=await client.auth.getSession();
+    if(sessionResult.error)throw sessionResult.error;
+    await startForSession(sessionResult.data.session);
+    client.auth.onAuthStateChange(function(event,session){
+      if(event==='SIGNED_OUT'){
+        started=false;dbh=null;mode='loading';loaded=false;
+        document.body.classList.remove('authenticated');
+        document.getElementById('login-screen').hidden=false;
+        document.getElementById('login-error').textContent='تم تسجيل الخروج.';
+      }else if(session&&!started){startForSession(session);}
+    });
+  }catch(e){
+    document.getElementById('login-screen').hidden=false;
+    document.getElementById('login-error').textContent='تعذر الاتصال. '+(e.message||'');
   }
 
   var h=location.hash.slice(1);if(h==='eng-a'||h==='eng-b')h='eng';
