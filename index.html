@@ -739,6 +739,7 @@ function chrome(){
   }).join('');
   var ab=$('#actbtn');
   if(ab){ab.hidden=(mode!=='db');var u=unread();ab.innerHTML='النشاط'+(u?'<i class="badge">'+u+'</i>':'');}
+  var lb=$('#logoutbtn');if(lb)lb.hidden=(mode!=='db');
   var s=$('#sync');
   if(mode==='loading')s.innerHTML='<i class="dot load"></i><span>جاري التحميل</span>';
   else if(slow)s.innerHTML='<i class="dot warn"></i><span>مش قادر أوصل للبيانات دلوقتي</span>';
