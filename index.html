@@ -515,7 +515,7 @@ function vOrders(){
   return h;
 }
 function vShort(){
-  var items=shortItems(),pend=S.orders.filter(function(o){return o.status!=='arrived';}).length;
+  var items=shortItems(),pend=S.orders.filter(function(o){return String(o.id).indexOf('repair_')!==0&&o.status!=='arrived';}).length;
   var h='<div class="seg" role="tablist" aria-label="النواقص والطلبيات">'+segBtn('short','النواقص',items.length)+segBtn('orders','الطلبيات',pend)+'</div>';
   return h+(ui.sub==='orders'?vOrders():vShortList(items));
 }
@@ -998,7 +998,7 @@ function doDelete(coll,id){
     if(coll==='products'){var dp=S.products.find(function(x){return x.id===id;});label='حذف منتج «'+(dp?dp.name:'')+'»';}
     else if(coll==='visits'){var dv=S.visits.find(function(x){return x.id===id;});label='حذف زيارة '+(dv?(S.names[dv.eng]+(dv.place?' ('+dv.place+')':'')+' بتاريخ '+dlabel(dv.date)):'');}
     else if(coll==='expenses'){var de=S.expenses.find(function(x){return x.id===id;});label='حذف مصروف: '+(de?de.note+' ('+fmt(de.amount)+' ج.م)':'');}
-    else if(coll==='orders'){var dor=S.orders.find(function(x){return x.id===id;});label='حذف طلبية: '+(dor?dor.name:'');}
+    else if(coll==='orders'){var dor=S.orders.find(function(x){return x.id===id;});label=dor&&String(dor.id).indexOf('repair_')===0?'حذف إصلاح للعميل '+(dor.customer||'')+' - '+(dor.device||''):'حذف طلبية: '+(dor?dor.name:'');}
     else if(coll==='payouts'){var dpo=S.payouts.find(function(x){return x.id===id;});label='حذف توزيع أرباح'+(dpo?' على '+(S.names[dpo.eng]||'')+' ('+fmt(dpo.amount)+' ج.م)':'');}
     if(coll==='products'){var mv=S.moves.filter(function(x){return x.pid===id;});for(var q=0;q<mv.length;q++)await del('moves',mv[q].id);}
     await del(coll,id);
