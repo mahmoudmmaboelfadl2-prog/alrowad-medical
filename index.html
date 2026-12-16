@@ -383,10 +383,11 @@ function engStats(k){
   var vc=visits.map(vcalc);
   var legacySale=sum(uses,function(o){return o.price*o.qty;}),legacyCost=sum(uses,function(o){return o.cost*o.qty;});
   var legacyFees=sum(ops.filter(function(o){return o.type==='visit';}),function(o){return o.amount;});
-  var costVal=legacyCost+sum(vc,function(c){return c.costVal;});
-  var income=sum(inc,function(o){return o.amount;})+sum(vc,function(c){return c.cash;});
-  var spent=sum(exps,function(e){return e.amount;})+sum(vc,function(c){return c.spent;});
-  var gain=(legacySale-legacyCost)+legacyFees+sum(vc,function(c){return c.cash-c.costVal;});
+  // Visits are operational records only: never include their revenue, parts cost, or expenses in accounts.
+  var costVal=legacyCost;
+  var income=sum(inc,function(o){return o.amount;});
+  var spent=sum(exps,function(e){return e.amount;});
+  var gain=legacySale-legacyCost;
   return {ops:ops,exps:exps,visits:visits,count:visits.length,costVal:costVal,income:income,spent:spent,gain:gain,net:gain-spent,cash:income-spent};
 }
 
@@ -552,7 +553,7 @@ function visitCard(v){
     ?'<span class="ask">تحذف الزيارة دي؟ الكميات هترجع للمخزن.</span><button class="btn sm danger solid" data-act="do-del" data-coll="visits" data-id="'+id+'">أيوه احذف</button><button class="btn sm ghost" data-act="cancel-ask">لأ</button>'
     :'<button class="btn sm ghost" data-act="visit-edit" data-id="'+id+'">تعديل الزيارة</button><button class="btn sm ghost danger" data-act="ask" data-key="'+key+'">حذف الزيارة</button>';
   return '<article class="card vcard"><div class="prod-head"><div><h3>'+esc(S.names[v.eng]||'')+'</h3><p class="hint">'+(v.place?esc(v.place)+' · ':'')+esc(dlabel(v.date))+'</p></div>'+
-    '<span class="chip '+(c.net>=0?'good':'bad')+'">صافي الزيارة '+money(c.net)+'</span></div>'+
+    '<span class="chip">سجل متابعة فقط — خارج الحسابات</span></div>'+
     '<div class="vrows"><div><span>'+(c.collected?'اتحصّل':'مستحق لم يُحصّل')+'</span><b>'+money(c.amount)+'</b></div><div><span>تكلفة القطع</span><b>'+money(c.costVal)+'</b></div><div><span>المصروفات</span><b>'+money(c.spent)+'</b></div></div>'+
     '<p class="hint"><span class="chip '+(c.collected?'good':'warn')+'">'+(c.collected?'تم التحصيل':'لم يتم التحصيل بعد')+'</span></p>'+
     '<div class="vlists"><div><h4>القطع المستهلكة</h4><ul>'+parts+'</ul></div><div><h4>المصروفات</h4><ul>'+exps+'</ul></div></div>'+
@@ -920,7 +921,7 @@ function submitVisit(k){
     var vcost=sum(items.filter(function(x){return !x.fee;}),function(x){return x.cost*x.qty;}),vspent=sum(exps,function(x){return x.amount;});
     await logAct((editing?'عدّل زيارة لـ ':'سجّل زيارة لـ ')+S.names[v.eng]+(v.place?' ('+String(v.place).trim()+')':'')+': '+
       (fees>0?'من غير قطع غيار':'سحب '+items.map(function(x){return x.name+' × '+fmt(x.qty);}).join('، '))+
-      '، قيمة الزيارة '+fmt(cash)+' ج.م، '+(collected?'تم التحصيل':'لم يتم التحصيل بعد')+'، مصروفات '+fmt(vspent)+' ج.م، صافي المحصل '+fmt((collected?cash:0)-vcost-vspent)+' ج.م');
+      '، قيمة الزيارة '+fmt(cash)+' ج.م، '+(collected?'تم التحصيل':'لم يتم التحصيل بعد')+'، مصروفات '+fmt(vspent)+' ج.م (للمتابعة فقط، خارج الحسابات)');
     ui.vf[k]=newVisit();ui.editVisit=null;render(true);toast(editing?'اتعدلت الزيارة':'اتسجلت الزيارة واتخصمت القطع من المخزن');
   });
 }
