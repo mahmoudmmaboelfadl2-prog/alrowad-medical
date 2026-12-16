@@ -193,7 +193,7 @@ var mode='loading',dbh=null,slow=false,loaded=false;
 var userNs=null,myId=null,pageStart=Date.now(),firstAct=true,actSeenAt=0,mine={};
 var view='stock',range={from:'',to:''};
 function visitToForm(v){
-  var f={eng:v.eng||'',date:v.date||today(),place:v.place||'',cash:String(v.cash==null?'':v.cash),prod:[{pid:'',qty:'1'}],exp:[]};
+  var f={eng:v.eng||'',date:v.date||today(),place:v.place||'',cash:String(v.cash==null?'':v.cash),collected:v.collected===false?'no':'yes',prod:[{pid:'',qty:'1'}],exp:[]};
   if(v.v===2){
     f.prod=(v.items||[]).map(function(i){return i.fee?{pid:VISIT_OPT,qty:'1'}:i.ext?{pid:EXT_OPT,qty:'1',xname:i.name,amt:String(i.cost)}:{pid:i.pid,qty:String(i.qty)};});
     if(!f.prod.length)f.prod=[{pid:'',qty:'1'}];
@@ -202,7 +202,7 @@ function visitToForm(v){
   if(!f.exp.length)f.exp=[{note:'',amt:''}];
   return f;
 }
-function newVisit(){return {eng:'',date:today(),place:'',cash:'',prod:[{pid:'',qty:'1'}],exp:[{note:'',amt:''}]};}
+function newVisit(){return {eng:'',date:today(),place:'',cash:'',collected:'yes',prod:[{pid:'',qty:'1'}],exp:[{note:'',amt:''}]};}
 var ui={editPayout:null,editVisit:null,formOpen:false,editId:null,restock:null,confirm:null,sub:'short',orderForm:false,q:'',busy:false,act:false,contactEditId:null,contactQ:'',repairEditId:null,repairQ:'',vf:{m:newVisit()}};
 
 /* ---------- helpers ---------- */
@@ -371,8 +371,8 @@ async function run(fn){
 function vcalc(v){
   var items=(v.items||[]).filter(function(i){return !i.fee;});
   var costVal=sum(items,function(i){return i.cost*i.qty;}),saleVal=sum(items,function(i){return i.price*i.qty;});
-  var spent=sum(v.exps||[],function(e){return e.amount;}),cash=+v.cash||0;
-  return {costVal:costVal,saleVal:saleVal,spent:spent,cash:cash,net:cash-costVal-spent,noParts:(v.items||[]).some(function(i){return i.fee;})};
+  var spent=sum(v.exps||[],function(e){return e.amount;}),amount=+v.cash||0,collected=v.collected!==false,cash=collected?amount:0;
+  return {costVal:costVal,saleVal:saleVal,spent:spent,cash:cash,amount:amount,collected:collected,net:cash-costVal-spent,noParts:(v.items||[]).some(function(i){return i.fee;})};
 }
 function engStats(k){
   var ops=S.ops.filter(function(o){return o.eng===k&&inPeriod(o.date);});
@@ -553,7 +553,8 @@ function visitCard(v){
     :'<button class="btn sm ghost" data-act="visit-edit" data-id="'+id+'">تعديل الزيارة</button><button class="btn sm ghost danger" data-act="ask" data-key="'+key+'">حذف الزيارة</button>';
   return '<article class="card vcard"><div class="prod-head"><div><h3>'+esc(S.names[v.eng]||'')+'</h3><p class="hint">'+(v.place?esc(v.place)+' · ':'')+esc(dlabel(v.date))+'</p></div>'+
     '<span class="chip '+(c.net>=0?'good':'bad')+'">صافي الزيارة '+money(c.net)+'</span></div>'+
-    '<div class="vrows"><div><span>اتحصّل</span><b>'+money(c.cash)+'</b></div><div><span>تكلفة القطع</span><b>'+money(c.costVal)+'</b></div><div><span>المصروفات</span><b>'+money(c.spent)+'</b></div></div>'+
+    '<div class="vrows"><div><span>'+(c.collected?'اتحصّل':'مستحق لم يُحصّل')+'</span><b>'+money(c.amount)+'</b></div><div><span>تكلفة القطع</span><b>'+money(c.costVal)+'</b></div><div><span>المصروفات</span><b>'+money(c.spent)+'</b></div></div>'+
+    '<p class="hint"><span class="chip '+(c.collected?'good':'warn')+'">'+(c.collected?'تم التحصيل':'لم يتم التحصيل بعد')+'</span></p>'+
     '<div class="vlists"><div><h4>القطع المستهلكة</h4><ul>'+parts+'</ul></div><div><h4>المصروفات</h4><ul>'+exps+'</ul></div></div>'+
     ((c.saleVal>0&&Math.abs(c.saleVal-c.cash)>0.5)?'<p class="hint">القطع بسعر البيع كانت بـ '+money(c.saleVal)+'.</p>':'')+
     '<div class="acts">'+foot+'</div></article>';
@@ -593,16 +594,16 @@ function vForm(k){
   });
   h+='<div class="actions"><button class="btn sm ghost" type="button" data-act="vf-add-e" data-k="'+k+'">+ مصروف تاني</button>'+
     '<button class="btn sm ghost" type="button" data-act="vf-no-exp" data-k="'+k+'">الزيارة من غير مصروفات</button></div></fieldset>';
-  h+='<fieldset class="blk"><legend>٣. الفلوس اللي اتحصّلت</legend><label class="field"><span>المبلغ اللي استلمه من العميل (ج.م)</span>'+
+  h+='<fieldset class="blk"><legend>٣. التحصيل</legend><label class="field"><span>حالة التحصيل</span><select id="vf-'+k+'-collected" data-vf="collected" data-k="'+k+'"><option value="yes"'+(v.collected!=='no'?' selected':'')+'>تم التحصيل</option><option value="no"'+(v.collected==='no'?' selected':'')+'>لم يتم التحصيل بعد</option></select></label><label class="field"><span>قيمة الزيارة / المبلغ المستحق (ج.م)</span>'+
     '<input id="vf-'+k+'-cash" type="number" inputmode="decimal" min="0" step="any" data-vf="cash" data-k="'+k+'" value="'+esc(v.cash)+'"></label></fieldset>';
   h+='<div class="vsum" id="vf-sum-'+k+'"></div>';
-  h+='<p class="hint">مينفعش تسجل الزيارة غير لما الثلاثة يتملوا: القطع (أو رسوم زيارة بدون قطع غيار)، والمصروفات، والفلوس اللي اتحصّلت.</p>';
+  h+='<p class="hint">سجّل قيمة الزيارة وحدد حالة التحصيل. لو اخترت «لم يتم التحصيل بعد» هتظهر كفلوس مستحقة، ومش هتدخل ضمن الإيرادات إلا لما تعدّل الحالة إلى «تم التحصيل».</p>';
   h+='<div class="actions"><button class="btn" type="submit">'+(ui.editVisit?'حفظ التعديل':'سجّل الزيارة')+'</button>'+(ui.editVisit?'<button class="btn ghost" type="button" data-act="visit-edit-cancel">إلغاء التعديل</button>':'')+'</div></form>';
   return h;
 }
 function vEng(){
   var sa=engStats('a'),sb=engStats('b');
-  var st={count:sa.count+sb.count,costVal:sa.costVal+sb.costVal,income:sa.income+sb.income,spent:sa.spent+sb.spent,gain:sa.gain+sb.gain,net:sa.net+sb.net,cash:sa.cash+sb.cash};
+  var st={count:sa.count+sb.count,costVal:sa.costVal+sb.costVal,income:sa.income+sb.income,spent:sa.spent+sb.spent,gain:sa.gain+sb.gain,net:sa.net+sb.net,cash:sa.cash+sb.cash,pending:sum(sa.visits.concat(sb.visits).filter(function(v){return v.collected===false;}),function(v){return +v.cash||0;})};
   var h='<div class="card" style="display:grid;gap:10px">'+periodBar()+'</div>';
   h+=vForm('m');
   var legacy=sa.ops.concat(sb.ops).map(function(o){return Object.assign({coll:'ops'},o);}).concat(sa.exps.concat(sb.exps).map(function(e){return Object.assign({coll:'expenses',type:'expense'},e);}));
@@ -618,6 +619,7 @@ function vEng(){
   h+='<section class="net '+(st.net>=0?'good':'bad')+'"><span>صافي ربح الاتنين'+(st.net<0?' (خسارة)':'')+' · <span class="n">'+st.count+'</span> زيارة</span><b>'+money(st.net)+'</b><small>اللي اتحصّل ناقص تكلفة القطع والمصروفات</small></section>';
   h+='<section class="cells" aria-label="تفاصيل المجموع">'+
     '<div class="stat"><span>الفلوس اللي اتحصّلت</span><b>'+money(st.income)+'</b></div>'+
+    '<div class="stat"><span>مبالغ زيارات لم تُحصّل بعد</span><b>'+money(st.pending)+'</b></div>'+
     '<div class="stat"><span>تكلفة القطع (سعر الشراء)</span><b>'+money(st.costVal)+'</b></div>'+
     '<div class="stat"><span>المصروفات</span><b>'+money(st.spent)+'</b></div>'+
     '<div class="stat"><span>المكسب قبل المصروفات</span><b>'+money(st.gain)+'</b></div></section>';
@@ -810,7 +812,7 @@ function vfPreview(k){
     if(p&&q>0){cost+=p.cost*q;sale+=p.price*q;}
   });
   v.exp.forEach(function(l){var a=num(l.amt);if(a>0)spent+=a;});
-  var cash=v.cash===''?NaN:num(v.cash),net=cash-cost-spent;
+  var amount=v.cash===''?NaN:num(v.cash),cash=v.collected==='no'?0:amount,net=cash-cost-spent;
   el.innerHTML='<div><span>تكلفة القطع</span><b>'+money(cost)+'</b></div><div><span>المصروفات</span><b>'+money(spent)+'</b></div>'+
     '<div><span>صافي الزيارة</span><b class="'+(isFinite(net)?(net>=0?'pos':'neg'):'')+'">'+(isFinite(net)?money(net):'—')+'</b></div>'+
     (sale>0?'<p class="hint wide">القطع دي بسعر البيع بـ '+money(sale)+'.</p>':'');
@@ -907,18 +909,18 @@ function submitVisit(k){
       exps.push({note:note,amount:amt});
     }
   }
-  var cash=v.cash===''?NaN:num(v.cash);
-  if(!err&&!(cash>=0))err='اكتب الفلوس اللي اتحصّلت من العميل';
+  var cash=v.cash===''?NaN:num(v.cash),collected=v.collected!=='no';
+  if(!err&&!(cash>=0))err='اكتب قيمة الزيارة أو المبلغ المستحق';
   if(err){toast(err);return;}
   if(v.lock)items=v.lockItems;
   if(fees>0)items=[{fee:true,name:'رسوم زيارة بدون قطع غيار',qty:0,cost:0,price:0}];
   run(async function(){
-    var vdoc={eng:v.eng,date:v.date||today(),place:String(v.place||'').trim(),cash:cash,items:items,exps:exps};
+    var vdoc={eng:v.eng,date:v.date||today(),place:String(v.place||'').trim(),cash:cash,collected:collected,items:items,exps:exps};
     if(editing&&old)await patch('visits',editing,vdoc);else await put('visits',uid(),Object.assign({v:2,createdAt:Date.now()},vdoc));
     var vcost=sum(items.filter(function(x){return !x.fee;}),function(x){return x.cost*x.qty;}),vspent=sum(exps,function(x){return x.amount;});
     await logAct((editing?'عدّل زيارة لـ ':'سجّل زيارة لـ ')+S.names[v.eng]+(v.place?' ('+String(v.place).trim()+')':'')+': '+
       (fees>0?'من غير قطع غيار':'سحب '+items.map(function(x){return x.name+' × '+fmt(x.qty);}).join('، '))+
-      '، مصروفات '+fmt(vspent)+' ج.م، اتحصّل '+fmt(cash)+' ج.م، صافي الزيارة '+fmt(cash-vcost-vspent)+' ج.م');
+      '، قيمة الزيارة '+fmt(cash)+' ج.م، '+(collected?'تم التحصيل':'لم يتم التحصيل بعد')+'، مصروفات '+fmt(vspent)+' ج.م، صافي المحصل '+fmt((collected?cash:0)-vcost-vspent)+' ج.م');
     ui.vf[k]=newVisit();ui.editVisit=null;render(true);toast(editing?'اتعدلت الزيارة':'اتسجلت الزيارة واتخصمت القطع من المخزن');
   });
 }
