@@ -370,9 +370,11 @@ async function run(fn){
 /* ---------- calculations ---------- */
 function vcalc(v){
   var items=(v.items||[]).filter(function(i){return !i.fee;});
-  var costVal=sum(items,function(i){return i.cost*i.qty;}),saleVal=sum(items,function(i){return i.price*i.qty;});
-  var spent=sum(v.exps||[],function(e){return e.amount;}),amount=+v.cash||0,collected=v.collected!==false,cash=collected?amount:0;
-  return {costVal:costVal,saleVal:saleVal,spent:spent,cash:cash,amount:amount,collected:collected,net:cash-costVal-spent,noParts:(v.items||[]).some(function(i){return i.fee;})};
+  var recordedCost=sum(items,function(i){return i.cost*i.qty;}),saleVal=sum(items,function(i){return i.price*i.qty;});
+  var recordedSpent=sum(v.exps||[],function(e){return e.amount;}),amount=+v.cash||0,collected=v.collected!==false;
+  // An unpaid visit is excluded entirely from financial totals until it is marked collected.
+  var cash=collected?amount:0,costVal=collected?recordedCost:0,spent=collected?recordedSpent:0;
+  return {costVal:costVal,recordedCost:recordedCost,saleVal:saleVal,spent:spent,recordedSpent:recordedSpent,cash:cash,amount:amount,collected:collected,net:cash-costVal-spent,noParts:(v.items||[]).some(function(i){return i.fee;})};
 }
 function engStats(k){
   var ops=S.ops.filter(function(o){return o.eng===k&&inPeriod(o.date);});
@@ -383,11 +385,11 @@ function engStats(k){
   var vc=visits.map(vcalc);
   var legacySale=sum(uses,function(o){return o.price*o.qty;}),legacyCost=sum(uses,function(o){return o.cost*o.qty;});
   var legacyFees=sum(ops.filter(function(o){return o.type==='visit';}),function(o){return o.amount;});
-  // Visits are operational records only: never include their revenue, parts cost, or expenses in accounts.
-  var costVal=legacyCost;
-  var income=sum(inc,function(o){return o.amount;});
-  var spent=sum(exps,function(e){return e.amount;});
-  var gain=legacySale-legacyCost;
+  // Only collected visits affect the accounts; unpaid visits contribute zero until collection.
+  var costVal=legacyCost+sum(vc,function(c){return c.costVal;});
+  var income=sum(inc,function(o){return o.amount;})+sum(vc,function(c){return c.cash;});
+  var spent=sum(exps,function(e){return e.amount;})+sum(vc,function(c){return c.spent;});
+  var gain=(legacySale-legacyCost)+legacyFees+sum(vc,function(c){return c.cash-c.costVal;});
   return {ops:ops,exps:exps,visits:visits,count:visits.length,costVal:costVal,income:income,spent:spent,gain:gain,net:gain-spent,cash:income-spent};
 }
 
@@ -553,8 +555,8 @@ function visitCard(v){
     ?'<span class="ask">تحذف الزيارة دي؟ الكميات هترجع للمخزن.</span><button class="btn sm danger solid" data-act="do-del" data-coll="visits" data-id="'+id+'">أيوه احذف</button><button class="btn sm ghost" data-act="cancel-ask">لأ</button>'
     :'<button class="btn sm ghost" data-act="visit-edit" data-id="'+id+'">تعديل الزيارة</button><button class="btn sm ghost danger" data-act="ask" data-key="'+key+'">حذف الزيارة</button>';
   return '<article class="card vcard"><div class="prod-head"><div><h3>'+esc(S.names[v.eng]||'')+'</h3><p class="hint">'+(v.place?esc(v.place)+' · ':'')+esc(dlabel(v.date))+'</p></div>'+
-    '<span class="chip">سجل متابعة فقط — خارج الحسابات</span></div>'+
-    '<div class="vrows"><div><span>'+(c.collected?'اتحصّل':'مستحق لم يُحصّل')+'</span><b>'+money(c.amount)+'</b></div><div><span>تكلفة القطع</span><b>'+money(c.costVal)+'</b></div><div><span>المصروفات</span><b>'+money(c.spent)+'</b></div></div>'+
+    '<span class="chip '+(c.collected?'good':'warn')+'">'+(c.collected?'مضافة للحسابات':'مستبعدة من الحسابات حتى التحصيل')+'</span></div>'+
+    '<div class="vrows"><div><span>'+(c.collected?'اتحصّل':'مستحق لم يُحصّل')+'</span><b>'+money(c.amount)+'</b></div><div><span>تكلفة القطع (للمتابعة)</span><b>'+money(c.recordedCost)+'</b></div><div><span>المصروفات (للمتابعة)</span><b>'+money(c.recordedSpent)+'</b></div></div>'+
     '<p class="hint"><span class="chip '+(c.collected?'good':'warn')+'">'+(c.collected?'تم التحصيل':'لم يتم التحصيل بعد')+'</span></p>'+
     '<div class="vlists"><div><h4>القطع المستهلكة</h4><ul>'+parts+'</ul></div><div><h4>المصروفات</h4><ul>'+exps+'</ul></div></div>'+
     ((c.saleVal>0&&Math.abs(c.saleVal-c.cash)>0.5)?'<p class="hint">القطع بسعر البيع كانت بـ '+money(c.saleVal)+'.</p>':'')+
