@@ -1198,7 +1198,7 @@ document.body.addEventListener('change',function(e){
     run(async function(){await saveNames();await logAct('غيّر اسم مهندس لـ «'+v+'»');});
   }
 });
-/* Swipe right anywhere in the content to return to the dashboard. */
+/* Swipe in either horizontal direction anywhere in the content to return to the dashboard. */
 (function(){
   var startX=0,startY=0,tracking=false;
   var area=document.getElementById('view');
@@ -1213,7 +1213,7 @@ document.body.addEventListener('change',function(e){
     if(!tracking||!e.changedTouches||!e.changedTouches.length)return;
     tracking=false;
     var dx=e.changedTouches[0].clientX-startX,dy=e.changedTouches[0].clientY-startY;
-    if(view!=='home'&&dx>85&&Math.abs(dy)<65)go('home');
+    if(view!=='home'&&Math.abs(dx)>85&&Math.abs(dy)<65)go('home');
   },{passive:true});
 })();
 
