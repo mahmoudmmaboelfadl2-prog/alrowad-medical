@@ -185,6 +185,7 @@ input::placeholder{color:var(--muted)}
   <header class="top">
     <div class="brand" role="button" tabindex="0" data-act="go" data-view="home" aria-label="العودة للرئيسية" style="cursor:pointer">الرواد للأجهزة الطبية<small>حسابات المخزن والمهندسين · اضغط للعودة للرئيسية</small></div>
     <div class="tools">
+      <button class="btn sm ghost" id="backbtn" data-act="back-home" hidden>‹ رجوع</button>
       <button class="btn sm ghost" id="actbtn" data-act="toggle-act" hidden>النشاط</button>
       <button class="btn sm ghost" id="logoutbtn" data-act="logout" hidden>تسجيل الخروج</button>
       <span class="sync" id="sync"><i class="dot load"></i><span>جاري التحميل</span></span>
@@ -850,6 +851,7 @@ function chrome(){
   var n=shortItems().length;
   var tabs=[['home','الرئيسية'],['stock','المخزن'],['eng','الزيارات'],['exp','الحسابات'],['more','المزيد']];
   /* Bottom navigation removed; dashboard cards and section links provide navigation. */
+  var bb=$('#backbtn');if(bb)bb.hidden=(view==='home');
   var ab=$('#actbtn');
   if(ab){ab.hidden=(mode!=='db');var u=unread();ab.innerHTML='النشاط'+(u?'<i class="badge">'+u+'</i>':'');}
   var lb=$('#logoutbtn');if(lb)lb.hidden=(mode!=='db');
@@ -1092,7 +1094,8 @@ function focusId(id){var el=document.getElementById(id);if(el)el.focus();}
 document.body.addEventListener('click',function(e){
   var t=e.target.closest('[data-act]');if(!t)return;
   var a=t.dataset.act,id=t.dataset.id,k=t.dataset.k,i=+t.dataset.i;
-  if(a==='logout'){var lb=t;lb.disabled=true;window.rowadSupabase.auth.signOut().then(function(r){if(r.error)throw r.error;}).catch(function(err){toast('تعذر تسجيل الخروج: '+(err.message||''));lb.disabled=false;});}
+  if(a==='back-home'){go('home');}
+  else if(a==='logout'){var lb=t;lb.disabled=true;window.rowadSupabase.auth.signOut().then(function(r){if(r.error)throw r.error;}).catch(function(err){toast('تعذر تسجيل الخروج: '+(err.message||''));lb.disabled=false;});}
   else if(a==='go'){go(t.dataset.view);}
   else if(a==='new-product'){ui.formOpen=true;ui.editId=null;render(true);focusId('pf-name');}
   else if(a==='edit-product'){ui.editId=id;ui.formOpen=true;render(true);var g=$('#pf-name');if(g){g.scrollIntoView({block:'center'});g.focus();}}
