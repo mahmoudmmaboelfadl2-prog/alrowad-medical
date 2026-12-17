@@ -143,7 +143,7 @@ input::placeholder{color:var(--muted)}
 .vlists ul{margin:0;padding-inline-start:16px}
 .vlists li{overflow-wrap:anywhere}
 .vlists small{color:var(--muted)}
-.tabs{position:fixed;inset-inline:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(6,1fr);background:var(--surface);border-top:1px solid var(--line);
+.tabs{position:fixed;inset-inline:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--surface);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 .tab{min-height:58px;min-width:0;border:0;border-top:3px solid transparent;background:none;color:var(--muted);font:600 .7rem var(--font-b);padding:6px 2px;cursor:pointer;display:grid;place-items:center;overflow:hidden}
 .tab span{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;text-align:center;padding-inline:2px}
@@ -184,7 +184,7 @@ document.documentElement.setAttribute('dir','rtl');
 document.documentElement.setAttribute('lang','ar');
 
 var AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-var VIEWS=['stock','short','eng','exp','contacts','repairs'];
+var VIEWS=['stock','short','eng','exp','contacts','repairs','invoices'];
 var COLLS=['products','ops','expenses','visits','moves','orders','payouts'];
 var LS='rowad-medical-v1';
 var VISIT_OPT='__visit',EXT_OPT='__ext';
@@ -203,7 +203,7 @@ function visitToForm(v){
   return f;
 }
 function newVisit(){return {eng:'',date:today(),place:'',cash:'',collected:'yes',prod:[{pid:'',qty:'1'}],exp:[{note:'',amt:''}]};}
-var ui={editPayout:null,editVisit:null,formOpen:false,editId:null,restock:null,confirm:null,sub:'short',orderForm:false,q:'',busy:false,act:false,contactEditId:null,contactQ:'',repairEditId:null,repairQ:'',vf:{m:newVisit()}};
+var ui={editPayout:null,editVisit:null,formOpen:false,editId:null,restock:null,confirm:null,sub:'short',orderForm:false,q:'',busy:false,act:false,contactEditId:null,contactQ:'',repairEditId:null,repairQ:'',invoiceEditId:null,invoiceRows:[{}],vf:{m:newVisit()}};
 
 /* ---------- helpers ---------- */
 function $(s,r){return (r||document).querySelector(s);}
@@ -747,7 +747,96 @@ function vRepairs(){
   }).join('')+'</div>';
   return h;
 }
-var RENDER={'stock':vStock,'short':vShort,'eng':vEng,'exp':vExp,'contacts':vContacts,'repairs':vRepairs};
+
+function invoiceRowsFromForm(){
+  var out=[];
+  document.querySelectorAll('[data-inv-row]').forEach(function(row){
+    var device=row.querySelector('[data-col="device"]').value.trim();
+    var serial=row.querySelector('[data-col="serial"]').value.trim();
+    var desc=row.querySelector('[data-col="desc"]').value.trim();
+    var price=num(row.querySelector('[data-col="price"]').value);
+    if(device||serial||desc||(isFinite(price)&&price>0))out.push({device:device,serial:serial,desc:desc,price:isFinite(price)?price:0});
+  });
+  return out;
+}
+function invoiceDraftData(){
+  var rows=invoiceRowsFromForm(),subtotal=sum(rows,function(x){return x.price;});
+  var discount=num($('#iv-discount').value);if(!isFinite(discount)||discount<0)discount=0;
+  return {customer:$('#iv-customer').value.trim(),date:$('#iv-date').value||today(),engineer:$('#iv-engineer').value.trim(),notes:$('#iv-notes').value.trim(),rows:rows,subtotal:subtotal,discount:Math.min(discount,subtotal),total:Math.max(0,subtotal-Math.min(discount,subtotal))};
+}
+function invoiceFormRows(rows){
+  return (rows&&rows.length?rows:[{}]).map(function(x,i){
+    return '<div class="card" data-inv-row style="padding:10px;display:grid;gap:8px">'+
+      '<div class="sec-head"><b>البند '+(i+1)+'</b><button class="btn sm ghost danger" type="button" data-act="invoice-remove-row" data-i="'+i+'">حذف</button></div>'+
+      '<div class="row"><label class="field"><span>اسم الجهاز</span><input data-col="device" value="'+esc(x.device||'')+'" placeholder="اسم الجهاز"></label>'+
+      '<label class="field"><span>الرقم المسلسل (SN)</span><input data-col="serial" value="'+esc(x.serial||'')+'" placeholder="Serial Number"></label></div>'+
+      '<label class="field"><span>قطع الغيار / وصف الإصلاح</span><input data-col="desc" value="'+esc(x.desc||'')+'" placeholder="وصف الإصلاح أو قطع الغيار"></label>'+
+      '<label class="field"><span>السعر (ج.م)</span><input data-col="price" type="number" min="0" step="any" inputmode="decimal" value="'+(x.price==null?'':esc(x.price))+'" placeholder="0"></label></div>';
+  }).join('');
+}
+function vInvoices(){
+  var all=S.orders.filter(function(x){return String(x.id).indexOf('invoice_')===0;}).sort(byDateDesc);
+  var editing=ui.invoiceEditId?S.orders.find(function(x){return x.id===ui.invoiceEditId;}):null;
+  var d=editing||{customer:'',date:today(),engineer:'',notes:'',rows:[],discount:0};
+  var rows=ui.invoiceEditId&&ui.invoiceRows.length===1&&!ui.invoiceRows[0].device&&!ui.invoiceRows[0].desc? (d.rows||[{}]):ui.invoiceRows;
+  var h='<section class="card form"><div class="sec-head"><h2>'+(editing?'تعديل فاتورة':'إنشاء فاتورة صيانة جديدة')+'</h2><span class="chip">فاتورة صيانة</span></div>'+
+    '<form data-form="invoice" class="form" novalidate>'+
+    '<div class="row"><label class="field"><span>اسم العميل</span><input id="iv-customer" required value="'+esc(d.customer)+'" placeholder="اسم العميل"></label>'+
+    '<label class="field"><span>التاريخ</span><input id="iv-date" type="date" value="'+esc(d.date||today())+'"></label></div>'+
+    '<label class="field"><span>مسؤول الصيانة / مهندس الصيانة</span><input id="iv-engineer" value="'+esc(d.engineer||'')+'" placeholder="اكتب اسم المهندس"></label>'+
+    '<h3>بيان الأسعار الخاصة بالإصلاحات الآتية</h3><div id="invoice-rows" class="list">'+invoiceFormRows(rows)+'</div>'+
+    '<button class="btn ghost" type="button" data-act="invoice-add-row">+ إضافة بند / جهاز</button>'+
+    '<label class="field"><span>الخصم (ج.م) – اكتب 0 بدون خصم</span><input id="iv-discount" type="number" min="0" step="any" value="'+esc(d.discount||0)+'" placeholder="0"></label>'+
+    '<label class="field"><span>ملاحظات</span><input id="iv-notes" value="'+esc(d.notes||'')+'" placeholder="ملاحظات إضافية (اختياري)"></label>'+
+    '<div class="stats"><div class="stat"><span>إجمالي الأسعار</span><b id="iv-subtotal">0 ج.م</b></div><div class="stat"><span>الإجمالي بعد الخصم</span><b id="iv-total">0 ج.م</b></div></div>'+
+    '<div class="actions"><button class="btn" type="submit">'+(editing?'حفظ التعديلات':'حفظ الفاتورة')+'</button>'+(editing?'<button class="btn ghost" type="button" data-act="invoice-cancel-edit">إلغاء</button>':'')+'</div></form></section>';
+  h+='<div class="sec-head"><h2>الفواتير المحفوظة</h2><span class="hint">'+all.length+' فاتورة</span></div>';
+  if(!all.length)h+=emptyBlock('لسه مفيش فواتير','أنشئ أول فاتورة من النموذج الموجود فوق.','');
+  else h+='<div class="list">'+all.map(function(x){
+    return '<article class="card prod"><div class="prod-head"><h3>'+esc(x.customer||'بدون اسم')+'</h3><span class="chip">'+esc(dlabel(x.date))+'</span></div><p class="hint">مسؤول الصيانة: '+esc(x.engineer||'—')+' · '+(x.rows||[]).length+' بند</p><dl class="prices"><div><dt>الإجمالي</dt><dd>'+money(x.subtotal||0)+'</dd></div><div><dt>الخصم</dt><dd>'+money(x.discount||0)+'</dd></div><div><dt>الصافي</dt><dd>'+money(x.total||0)+'</dd></div></dl><div class="acts"><button class="btn sm" data-act="invoice-preview" data-id="'+esc(x.id)+'">معاينة ومشاركة</button><button class="btn sm ghost" data-act="invoice-edit" data-id="'+esc(x.id)+'">تعديل</button><button class="btn sm ghost danger" data-act="ask" data-key="orders:'+esc(x.id)+'">حذف</button></div></article>';
+  }).join('')+'</div>';
+  return h;
+}
+function invoiceMarkup(x){
+  var body=(x.rows||[]).map(function(r,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(r.device)+'</td><td>'+esc(r.serial)+'</td><td>'+esc(r.desc)+'</td><td>'+fmt(r.price)+'</td></tr>';}).join('');
+  return '<div class="invoice-paper" dir="rtl"><header class="invoice-head"><div class="invoice-brand"><div class="invoice-mark">✚</div><div><h1>شركة الرواد للأجهزة الطبية</h1><b>صيانة وتوريد الأجهزة الطبية</b><p>جودة .. خبرة .. ثقة</p></div></div><h2>فاتورة صيانة</h2></header>'+
+    '<div class="invoice-meta"><span>اسم العميل: '+esc(x.customer)+'</span><span>التاريخ: '+esc(x.date)+'</span></div>'+
+    '<div class="invoice-statement">نتشرف بتقديم بيان الأسعار الخاصة بالإصلاحات الآتية</div>'+
+    '<table class="invoice-table"><thead><tr><th>م</th><th>اسم الجهاز</th><th>الرقم المسلسل (SN)</th><th>قطع الغيار / الإصلاح</th><th>السعر (ج.م)</th></tr></thead><tbody>'+body+'</tbody></table>'+
+    '<div class="invoice-lower"><div class="invoice-totals"><p><b>إجمالي الأسعار</b><strong>'+fmt(x.subtotal)+' ج.م</strong></p><p><b>الخصم (إن وجد)</b><strong>'+fmt(x.discount)+' ج.م</strong></p><p class="final"><b>الإجمالي النهائي</b><strong>'+fmt(x.total)+' ج.م</strong></p></div><div class="invoice-notes"><b>ملاحظات:</b><p>'+esc(x.notes||'')+'</p></div></div>'+
+    '<div class="invoice-sign"><div><b>مسؤول الصيانة</b><p>'+esc(x.engineer||'')+'</p><small>التوقيع: ........................</small></div><div class="invoice-thanks">مع خالص الشكر والتقدير</div><div class="invoice-link"><b>رابط شركتنا</b><p>https://n9.cl/fxf8u</p><b>للتواصل</b></div></div>'+
+    '<footer class="invoice-footer"><div>خدمة ما بعد البيع</div><div>أعلى معايير الجودة</div><div>شريكك في النجاح</div><strong>01097203319　|　01014443918</strong></footer></div>';
+}
+function invoiceExportPage(x){
+  var w=window.open('','_blank');if(!w){toast('اسمح بفتح النوافذ المنبثقة لحفظ الفاتورة');return null;}
+  w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فاتورة صيانة</title><style>'+
+    '@page{size:A4;margin:8mm}*{box-sizing:border-box}body{margin:0;background:#eef5fb;font-family:Tahoma,Arial,sans-serif;color:#073b78}.invoice-paper{width:100%;max-width:190mm;margin:0 auto;background:#fff;border:2px solid #0b4c91;padding:7mm;direction:rtl}.invoice-head{border-bottom:4px solid #168bd2;padding-bottom:12px}.invoice-brand{display:flex;align-items:center;gap:12px}.invoice-mark{width:58px;height:58px;border:5px solid #0c579f;border-radius:50%;display:grid;place-items:center;font-size:34px;color:#1597d2}.invoice-brand h1{font-size:25px;margin:0}.invoice-brand b{display:inline-block;background:#064887;color:white;border-radius:18px;padding:5px 15px;margin-top:5px}.invoice-brand p{margin:4px 0}.invoice-head h2{text-align:center;background:#073e80;color:#fff;border-radius:28px;padding:8px;margin:12px auto 0;width:fit-content;font-size:25px}.invoice-meta{display:flex;justify-content:space-between;margin:14px 0;padding:10px;border:1px solid #62b8ee;border-radius:10px;font-weight:bold}.invoice-statement{text-align:center;background:#c9eaff;border-radius:18px;padding:8px;font-weight:bold;margin-bottom:10px}.invoice-table{width:100%;border-collapse:collapse;text-align:center;font-size:13px}.invoice-table th{background:#063d7d;color:white;padding:9px 5px}.invoice-table td{border:1px solid #1761a7;padding:9px 5px;min-height:28px}.invoice-lower{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.invoice-totals p{display:flex;justify-content:space-between;border:1px solid #0d579e;margin:0;padding:9px}.invoice-totals .final{background:#073e80;color:white}.invoice-notes{border:1px solid #68b8ed;border-radius:10px;padding:10px;min-height:100px}.invoice-sign{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-items:center;margin:25px 0 15px;text-align:center}.invoice-sign p{font-weight:bold}.invoice-sign small{display:block}.invoice-thanks{font-weight:bold;font-size:18px}.invoice-link{background:#d8efff;border-radius:10px;padding:8px;font-size:12px}.invoice-link p{direction:ltr;font-weight:bold;text-decoration:underline}.invoice-footer{background:#073e80;color:white;margin:0 -7mm -7mm;padding:14px 7mm;text-align:center;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.invoice-footer strong{width:100%;font-size:18px;direction:ltr}@media print{body{background:white}.invoice-paper{border:0;max-width:none}.invoice-footer{break-inside:avoid}}'+
+    '</style></head><body>'+invoiceMarkup(x)+'<script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script></body></html>');
+  w.document.close();return w;
+}
+async function shareInvoice(id){
+  var x=S.orders.find(function(z){return z.id===id;});if(!x)return;
+  var w=window.open('','_blank');if(!w){toast('اسمح بفتح النوافذ المنبثقة لمعاينة الفاتورة');return;}
+  w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فاتورة صيانة</title><style>body{margin:0;padding:12px;background:#edf4fa;font-family:Tahoma,Arial}.invoice-paper{max-width:760px;margin:auto;background:white;padding:18px;border:2px solid #0b4c91;color:#073b78}.invoice-head{border-bottom:4px solid #168bd2;padding-bottom:10px}.invoice-brand{display:flex;align-items:center;gap:10px}.invoice-mark{width:48px;height:48px;border:4px solid #0c579f;border-radius:50%;display:grid;place-items:center;font-size:28px}.invoice-brand h1{font-size:22px;margin:0}.invoice-brand b{display:inline-block;background:#064887;color:white;border-radius:18px;padding:4px 12px}.invoice-head h2{text-align:center;background:#073e80;color:white;border-radius:24px;padding:8px;width:fit-content;margin:10px auto}.invoice-meta{display:flex;justify-content:space-between;margin:12px 0;padding:8px;border:1px solid #62b8ee}.invoice-statement{text-align:center;background:#c9eaff;padding:8px;border-radius:15px;font-weight:bold}.invoice-table{width:100%;border-collapse:collapse;text-align:center;margin-top:10px}.invoice-table th{background:#063d7d;color:white;padding:8px}.invoice-table td{border:1px solid #1761a7;padding:8px}.invoice-lower{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.invoice-totals p{display:flex;justify-content:space-between;border:1px solid #0d579e;margin:0;padding:8px}.invoice-totals .final{background:#073e80;color:white}.invoice-notes{border:1px solid #68b8ed;padding:10px}.invoice-sign{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;margin:20px 0}.invoice-link{background:#d8efff;padding:8px}.invoice-footer{background:#073e80;color:white;padding:12px;text-align:center;display:flex;justify-content:space-around;flex-wrap:wrap}.invoice-footer strong{width:100%;direction:ltr;margin-top:8px}</style></head><body>'+invoiceMarkup(x)+'<div style="display:flex;gap:8px;justify-content:center;margin:14px"><button onclick="saveImage()">حفظ الصورة</button><button onclick="shareImage()">مشاركة كصورة</button><button onclick="window.print()">حفظ PDF / طباعة</button></div><script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"><\/script><script>async function make(){return await html2canvas(document.querySelector(".invoice-paper"),{scale:2,backgroundColor:"#ffffff",useCORS:true})}async function saveImage(){try{let c=await make(),a=document.createElement("a");a.download="فاتورة-صيانة.png";a.href=c.toDataURL("image/png");a.click()}catch(e){alert("تعذر إنشاء الصورة. استخدم الطباعة أو PDF.")}}async function shareImage(){try{let c=await make();c.toBlob(async b=>{let f=new File([b],"فاتورة-صيانة.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:"فاتورة صيانة"});else{let a=document.createElement("a");a.download=f.name;a.href=URL.createObjectURL(f);a.click();alert("تم تنزيل الصورة؛ يمكنك إرسالها من المعرض.")}}, "image/png")}catch(e){alert("تعذرت المشاركة؛ جرّب حفظ الصورة أولاً.")}}</script></body></html>');
+  w.document.close();
+}
+function submitInvoice(){
+  var x=invoiceDraftData();if(!x.customer){toast('اكتب اسم العميل');return;}if(!x.rows.length){toast('أضف بندًا واحدًا على الأقل');return;}
+  run(async function(){
+    var editing=ui.invoiceEditId,id=editing||'invoice_'+uid(),old=editing?S.orders.find(function(z){return z.id===editing;}):null;
+    var data={kind:'invoice',customer:x.customer,date:x.date,engineer:x.engineer,notes:x.notes,rows:x.rows,subtotal:x.subtotal,discount:x.discount,total:x.total,createdAt:old?old.createdAt:Date.now(),updatedAt:Date.now()};
+    if(old)await patch('orders',id,data);else await put('orders',id,data);
+    await logAct((old?'عدّل':'أنشأ')+' فاتورة صيانة للعميل '+x.customer+' بإجمالي '+fmt(x.total)+' ج.م');
+    ui.invoiceEditId=null;ui.invoiceRows=[{}];render(true);toast(old?'اتحفظ تعديل الفاتورة':'اتحفظت الفاتورة');
+  });
+}
+function updateInvoiceTotals(){
+  var rows=invoiceRowsFromForm(),subtotal=sum(rows,function(x){return x.price;}),discount=num($('#iv-discount')&&$('#iv-discount').value);
+  if(!isFinite(discount)||discount<0)discount=0;discount=Math.min(discount,subtotal);
+  var a=$('#iv-subtotal'),b=$('#iv-total');if(a)a.textContent=fmt(subtotal)+' ج.م';if(b)b.textContent=fmt(subtotal-discount)+' ج.م';
+}
+
+var RENDER={'stock':vStock,'short':vShort,'eng':vEng,'exp':vExp,'contacts':vContacts,'repairs':vRepairs,'invoices':vInvoices};
 
 function ago(at){
   var m=Math.floor((Date.now()-at)/60000);
@@ -791,7 +880,7 @@ function restoreInputs(root,keep){
 }
 function chrome(){
   var n=shortItems().length;
-  var tabs=[['stock','المخزن'],['short','النواقص والطلبيات'],['eng','الزيارات'],['exp','المصاريف والربح'],['contacts','أرقام المهندسين'],['repairs','الإصلاحات']];
+  var tabs=[['stock','المخزن'],['short','النواقص والطلبيات'],['eng','الزيارات'],['exp','المصاريف والربح'],['contacts','أرقام المهندسين'],['repairs','الإصلاحات'],['invoices','فواتير الصيانة']];
   $('#tabs').innerHTML=tabs.map(function(t){
     return '<button class="tab" data-act="go" data-view="'+t[0]+'"'+(view===t[0]?' aria-current="page"':'')+'><span>'+esc(t[1])+(t[0]==='short'&&n?'<i class="badge">'+n+'</i>':'')+'</span></button>';
   }).join('');
@@ -833,7 +922,7 @@ function previews(){
     if(isFinite(oc)&&isFinite(os))op.innerHTML='إجمالي الطلبية: '+money(oc+os);
     else op.textContent='اكتب تكلفة المنتج وتكلفة الشحن عشان يظهر الإجمالي.';
   }
-  vfPreview('m');
+  vfPreview('m');updateInvoiceTotals();
 }
 function render(fresh){
   buildAvail();
@@ -1083,6 +1172,12 @@ document.body.addEventListener('click',function(e){
   else if(a==='range-reset'){range={from:'',to:''};render(true);}
   else if(a==='repair-edit'){ui.repairEditId=id;ui.confirm=null;render(true);focusId('rp-customer');}
   else if(a==='repair-edit-cancel'){ui.repairEditId=null;render(true);}
+  else if(a==='invoice-add-row'){ui.invoiceRows=invoiceRowsFromForm();ui.invoiceRows.push({});render(true);}
+  else if(a==='invoice-remove-row'){ui.invoiceRows=invoiceRowsFromForm();ui.invoiceRows.splice(i,1);if(!ui.invoiceRows.length)ui.invoiceRows=[{}];render(true);}
+  else if(a==='invoice-cancel-edit'){ui.invoiceEditId=null;ui.invoiceRows=[{}];render(true);}
+  else if(a==='invoice-edit'){var ix=S.orders.find(function(z){return z.id===id;});if(ix){ui.invoiceEditId=id;ui.invoiceRows=ix.rows&&ix.rows.length?ix.rows.map(function(z){return Object.assign({},z);}):[{}];render(true);}}
+  else if(a==='invoice-preview'){shareInvoice(id);}
+  else if(a==='invoice-delete'){doDelete('orders',id);}
   else if(a==='contact-cancel'){ui.contactEditId=null;render(true);}
   else if(a==='contact-edit'){ui.contactEditId=id;ui.confirm=null;render(true);focusId('ct-name');}
   else if(a==='contact-ask-delete'){ui.confirm='engineers:'+id;render(true);}
@@ -1111,6 +1206,7 @@ document.body.addEventListener('submit',function(e){
   else if(w==='order')submitOrder();
   else if(w==='payout')submitPayout();
   else if(w==='contact')submitContact();
+  else if(w==='invoice')submitInvoice();
 });
 document.body.addEventListener('input',function(e){
   var el=e.target;
@@ -1119,6 +1215,7 @@ document.body.addEventListener('input',function(e){
   if(el.id==='repair-q'){ui.repairQ=el.value;render();return;}
   if(el.dataset&&el.dataset.vf){if(setVf(el))vfPreview(el.dataset.k);return;}
   if(el.id==='pf-cost'||el.id==='pf-price'||el.id==='of-cost'||el.id==='of-ship')previews();
+  if(el.id==='iv-discount'||el.matches('[data-col]'))updateInvoiceTotals();
 });
 document.body.addEventListener('change',function(e){
   var el=e.target;
