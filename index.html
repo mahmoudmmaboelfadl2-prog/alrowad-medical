@@ -631,8 +631,9 @@ function vEng(){
   var h='<div class="card" style="display:grid;gap:10px">'+periodBar()+'</div>';
   h+=vForm('m');
   var legacy=sa.ops.concat(sb.ops).map(function(o){return Object.assign({coll:'ops'},o);}).concat(sa.exps.concat(sb.exps).map(function(e){return Object.assign({coll:'expenses',type:'expense'},e);}));
-  var rows=sa.visits.concat(sb.visits).map(function(v){return {date:v.date,createdAt:v.createdAt,html:visitCard(v)};})
-    .concat(legacy.map(function(it){return {date:it.date,createdAt:it.createdAt,html:histItem(it)};})).sort(byDateDesc);
+  var rows=sa.visits.concat(sb.visits).map(function(v){return {date:v.date,createdAt:v.createdAt,pending:v.collected===false,html:visitCard(v)};})
+    .concat(legacy.map(function(it){return {date:it.date,createdAt:it.createdAt,pending:false,html:histItem(it)};}))
+    .sort(function(a,b){return (Number(b.pending)-Number(a.pending))||byDateDesc(a,b);});
   h+='<div class="sec-head"><h2>الزيارات</h2></div>';
   if(!rows.length)h+=emptyBlock('مفيش زيارات في الفترة دي','اختار المهندس وسجّل الزيارة من النموذج اللي فوق، وكل زيارة هتظهر هنا باسم المهندس وتكلفتها ومصروفاتها وصافيها.','');
   else h+='<div class="list">'+rows.map(function(r){return r.html;}).join('')+'</div>';
