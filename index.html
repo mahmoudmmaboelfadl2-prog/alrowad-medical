@@ -1372,6 +1372,7 @@ render(true);
   }
 
   var h=location.hash.slice(1);if(h==='eng-a'||h==='eng-b')h='eng';
+  if(h==='stock')h='home';
   if(VIEWS.indexOf(h)>=0)view=h;
   render(true);
 })();
