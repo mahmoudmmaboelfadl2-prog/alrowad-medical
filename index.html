@@ -1126,7 +1126,7 @@ document.body.addEventListener('click',function(e){
   else if(a==='toggle-act'){ui.act=!ui.act;if(ui.act)markSeen();render(true);if(ui.act)window.scrollTo(0,0);}
   else if(a==='copy-short'){copyShort();}
   else if(a==='sub'){ui.sub=t.dataset.sub;ui.orderForm=false;ui.confirm=null;render(true);}
-  else if(a==='new-order'){ui.orderForm=true;render(true);focusId('of-name');}
+  else if(a==='new-order'){go('short');ui.sub='orders';ui.orderForm=true;render(true);focusId('of-name');}
   else if(a==='order-cancel'){ui.orderForm=false;render(true);}
   else if(a==='order-arrived'){
     var o=S.orders.find(function(x){return x.id===id;});if(!o)return;
