@@ -1222,14 +1222,25 @@ window.addEventListener('hashchange',function(){
   if(VIEWS.indexOf(h)>=0&&h!==view)go(h,true);
 });
 
-/* Android / phone back button: return to dashboard first, then stay in the app. */
-try{history.replaceState({rowadView:view,rowadGuard:true},'',location.href);history.pushState({rowadView:view,rowadGuard:true},'',location.href);}catch(e){}
+/* Keep Android edge-swipe/back navigation inside the app. */
+function rowadKeepBackGuard(){
+  try{
+    var url=location.pathname+location.search+'#'+view;
+    history.replaceState({rowadView:view,rowadGuard:true},'',url);
+    history.pushState({rowadView:view,rowadGuard:true},'',url);
+  }catch(e){}
+}
+try{
+  history.replaceState({rowadView:view,rowadGuard:true},'',location.href);
+  history.pushState({rowadView:view,rowadGuard:true},'',location.href);
+  history.pushState({rowadView:view,rowadGuard:true},'',location.href);
+}catch(e){}
 window.addEventListener('popstate',function(){
   if(view!=='home'){
-    go('home');
+    go('home',true);
+    rowadKeepBackGuard();
   }else{
-    try{history.pushState({rowadView:'home',rowadGuard:true},'',location.href);}catch(e){}
-    toast('أنت بالفعل في الصفحة الرئيسية');
+    rowadKeepBackGuard();
   }
 });
 
