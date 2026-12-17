@@ -904,7 +904,10 @@ function go(v,silent){
   if(v==='eng-a'||v==='eng-b')v='eng';if(VIEWS.indexOf(v)<0)v='stock';
   view=v;ui.confirm=null;ui.restock=null;ui.formOpen=false;ui.editId=null;ui.orderForm=false;if(ui.editVisit){ui.editVisit=null;ui.vf.m=newVisit();}ui.editPayout=null;
   render(true);
-  if(!silent){window.scrollTo(0,0);try{if(location.hash.slice(1)!==v)location.hash=v;}catch(e){}}
+  if(!silent){window.scrollTo(0,0);try{
+    var target=location.pathname+location.search+'#'+v;
+    if(location.hash.slice(1)!==v)history.pushState({rowadView:v},'',target);
+  }catch(e){}}
 }
 
 /* ---------- actions ---------- */
@@ -1217,6 +1220,17 @@ document.body.addEventListener('change',function(e){
 window.addEventListener('hashchange',function(){
   var h=location.hash.slice(1);
   if(VIEWS.indexOf(h)>=0&&h!==view)go(h,true);
+});
+
+/* Android / phone back button: return to dashboard first, then stay in the app. */
+try{history.replaceState({rowadView:view,rowadGuard:true},'',location.href);history.pushState({rowadView:view,rowadGuard:true},'',location.href);}catch(e){}
+window.addEventListener('popstate',function(){
+  if(view!=='home'){
+    go('home');
+  }else{
+    try{history.pushState({rowadView:'home',rowadGuard:true},'',location.href);}catch(e){}
+    toast('أنت بالفعل في الصفحة الرئيسية');
+  }
 });
 
 /* ---------- boot ---------- */
