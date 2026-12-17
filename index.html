@@ -1,4 +1,24 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+/* Modern dashboard */
+.home-hero{display:flex;align-items:center;gap:14px;padding:22px 18px;border-radius:18px;background:linear-gradient(135deg,#102B50,#145B91 68%,#087F9B);color:#fff;box-shadow:0 10px 24px #12395b20}
+.home-brand-mark{width:54px;height:54px;flex:none;border-radius:16px;display:grid;place-items:center;background:#ffffff20;border:1px solid #ffffff35;font-size:30px}
+.home-hero span{font-size:.78rem;color:#d4e9f6}.home-hero h1{font:700 1.2rem var(--font-d);margin:3px 0}.home-hero p{margin:0;color:#d4e9f6;font-size:.78rem}
+.home-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.home-stat{min-width:0;text-align:right;display:grid;gap:4px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--fg);font-family:var(--font-b);cursor:pointer}
+.home-stat small{color:var(--muted);font-size:.76rem}.home-stat b{font:700 1.18rem var(--font-d);overflow-wrap:anywhere}
+.home-ico{width:31px;height:31px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:700}
+.home-section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:12px}
+.home-section-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.home-section-head h2{font:700 1rem var(--font-d)}.home-section-head>span{font-size:.72rem;color:var(--muted)}
+.home-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.home-quick button{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);padding:10px 3px;display:grid;justify-items:center;gap:6px;font:500 .7rem var(--font-b);cursor:pointer}
+.home-quick i{font-style:normal;font-size:1.35rem;color:var(--accent);width:34px;height:34px;border-radius:11px;background:var(--accent-soft);display:grid;place-items:center}
+.home-links{display:grid;gap:2px}.home-links button{display:flex;align-items:center;gap:11px;text-align:right;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--fg);padding:11px 2px;font-family:var(--font-b);cursor:pointer}.home-links button:last-child{border-bottom:0}
+.home-links button>b{width:39px;height:39px;flex:none;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:1.05rem}
+.home-links button>span{flex:1;font-weight:600}.home-links small{display:block;color:var(--muted);font-size:.72rem;font-weight:400}.home-links button>i{font-style:normal;color:var(--muted);font-size:1.3rem}
+.home-foot{border-radius:14px;padding:13px 15px;background:var(--accent-soft);color:var(--accent);display:grid;gap:3px}.home-foot span,.home-foot small{font-size:.75rem}.home-foot b{font:700 1.15rem var(--font-d)}
+@media(max-width:380px){.home-quick{gap:5px}.home-quick button{font-size:.64rem}.home-hero h1{font-size:1.05rem}}
+
+</style></head><body>
 <title>الرواد للأجهزة الطبية</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@500;600;700&display=swap">
@@ -143,7 +163,7 @@ input::placeholder{color:var(--muted)}
 .vlists ul{margin:0;padding-inline-start:16px}
 .vlists li{overflow-wrap:anywhere}
 .vlists small{color:var(--muted)}
-.tabs{position:fixed;inset-inline:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--surface);border-top:1px solid var(--line);
+.tabs{position:fixed;inset-inline:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--surface);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 .tab{min-height:58px;min-width:0;border:0;border-top:3px solid transparent;background:none;color:var(--muted);font:600 .7rem var(--font-b);padding:6px 2px;cursor:pointer;display:grid;place-items:center;overflow:hidden}
 .tab span{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;text-align:center;padding-inline:2px}
@@ -184,14 +204,14 @@ document.documentElement.setAttribute('dir','rtl');
 document.documentElement.setAttribute('lang','ar');
 
 var AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-var VIEWS=['stock','short','eng','exp','contacts','repairs'];
+var VIEWS=['home','stock','short','eng','exp','contacts','repairs','more'];
 var COLLS=['products','ops','expenses','visits','moves','orders','payouts'];
 var LS='rowad-medical-v1';
 var VISIT_OPT='__visit',EXT_OPT='__ext';
 var S={products:[],ops:[],expenses:[],visits:[],moves:[],orders:[],payouts:[],activity:[],engineers:[],people:{},names:{a:'محمود ابو الفضل',b:'محمود عبد الرحيم'}};
 var mode='loading',dbh=null,slow=false,loaded=false;
 var userNs=null,myId=null,pageStart=Date.now(),firstAct=true,actSeenAt=0,mine={};
-var view='stock',range={from:'',to:''};
+var view='home',range={from:'',to:''};
 function visitToForm(v){
   var f={eng:v.eng||'',date:v.date||today(),place:v.place||'',cash:String(v.cash==null?'':v.cash),collected:v.collected===false?'no':'yes',prod:[{pid:'',qty:'1'}],exp:[]};
   if(v.v===2){
@@ -748,7 +768,43 @@ function vRepairs(){
   return h;
 }
 
-var RENDER={'stock':vStock,'short':vShort,'eng':vEng,'exp':vExp,'contacts':vContacts,'repairs':vRepairs};
+
+function vHome(){
+  var products=S.products.length,shorts=shortItems().length,visits=S.visits.length;
+  var repairs=S.orders.filter(function(x){return String(x.id).indexOf('repair_')===0;}).length;
+  var income=sum(S.visits.filter(function(v){return v.collected!==false;}),function(v){return +v.cash||0;})+
+    sum(S.ops.filter(function(o){return o.type==='income';}),function(o){return +o.amount||0;});
+  var expenses=sum(S.expenses,function(e){return +e.amount||0;});
+  S.visits.forEach(function(v){if(v.collected!==false)expenses+=sum(v.exps||[],function(e){return +e.amount||0;});});
+  var h='<section class="home-hero"><div class="home-brand-mark">✚</div><div><span>أهلاً بيك في</span><h1>الرواد للأجهزة الطبية</h1><p>إدارة المخزن والصيانة والحسابات بسهولة</p></div></section>';
+  h+='<section class="home-stats" aria-label="ملخص التطبيق">'+
+    '<button class="home-stat" data-act="go" data-view="stock"><span class="home-ico">▦</span><small>منتجات المخزن</small><b>'+products+'</b></button>'+
+    '<button class="home-stat" data-act="go" data-view="eng"><span class="home-ico">⚙</span><small>زيارات الصيانة</small><b>'+visits+'</b></button>'+
+    '<button class="home-stat" data-act="go" data-view="exp"><span class="home-ico">ج.م</span><small>الإيرادات المحصلة</small><b>'+fmt(income)+'</b></button>'+
+    '<button class="home-stat" data-act="go" data-view="short"><span class="home-ico">!</span><small>الأصناف الناقصة</small><b>'+shorts+'</b></button></section>';
+  h+='<section class="home-section"><div class="home-section-head"><h2>الوصول السريع</h2><span>اختصارات</span></div><div class="home-quick">'+
+    '<button data-act="new-product"><i>＋</i><span>إضافة منتج</span></button>'+
+    '<button data-act="go" data-view="eng"><i>＋</i><span>تسجيل زيارة</span></button>'+
+    '<button data-act="go" data-view="repairs"><i>＋</i><span>تسجيل إصلاح</span></button>'+
+    '<button data-act="go" data-view="short"><i>＋</i><span>إضافة طلبية</span></button></div></section>';
+  h+='<section class="home-section"><div class="home-section-head"><h2>أقسام التطبيق</h2><span>كل خدماتك في مكان واحد</span></div><div class="home-links">'+
+    '<button data-act="go" data-view="stock"><b>▦</b><span>المخزن<small>المنتجات والكميات والأسعار</small></span><i>‹</i></button>'+
+    '<button data-act="go" data-view="short"><b>▤</b><span>النواقص والطلبيات<small>متابعة التوريد والطلبات</small></span><i>‹</i></button>'+
+    '<button data-act="go" data-view="eng"><b>⚙</b><span>الزيارات والصيانة<small>تسجيل الزيارات وحساب المهندسين</small></span><i>‹</i></button>'+
+    '<button data-act="go" data-view="exp"><b>ج.م</b><span>المصاريف والأرباح<small>متابعة الحسابات والتوزيعات</small></span><i>‹</i></button>'+
+    '<button data-act="go" data-view="repairs"><b>＋</b><span>الإصلاحات<small>'+repairs+' عملية مسجلة</small></span><i>‹</i></button>'+
+    '<button data-act="go" data-view="contacts"><b>☎</b><span>أرقام المهندسين<small>دليل الشركات ووسائل التواصل</small></span><i>‹</i></button></div></section>';
+  h+='<section class="home-foot"><span>ملخص المصروفات المسجلة</span><b>'+money(expenses)+'</b><small>الأرقام معروضة من بيانات التطبيق الحالية</small></section>';
+  return h;
+}
+function vMore(){
+  return '<section class="home-section"><div class="home-section-head"><h2>المزيد من الأقسام</h2><span>اختر القسم المطلوب</span></div><div class="home-links">'+
+    '<button data-act="go" data-view="short"><b>▤</b><span>النواقص والطلبيات<small>إدارة المنتجات المطلوبة</small></span><i>‹</i></button>'+
+    '<button data-act="go" data-view="repairs"><b>＋</b><span>الإصلاحات<small>سجل عمليات الإصلاح</small></span><i>‹</i></button>'+
+    '<button data-act="go" data-view="contacts"><b>☎</b><span>أرقام المهندسين<small>دليل أرقام المهندسين والشركات</small></span><i>‹</i></button></div></section>';
+}
+
+var RENDER={'home':vHome,'more':vMore,'stock':vStock,'short':vShort,'eng':vEng,'exp':vExp,'contacts':vContacts,'repairs':vRepairs};
 
 function ago(at){
   var m=Math.floor((Date.now()-at)/60000);
@@ -792,7 +848,7 @@ function restoreInputs(root,keep){
 }
 function chrome(){
   var n=shortItems().length;
-  var tabs=[['stock','المخزن'],['short','النواقص والطلبيات'],['eng','الزيارات'],['exp','المصاريف والربح'],['contacts','أرقام المهندسين'],['repairs','الإصلاحات']];
+  var tabs=[['home','الرئيسية'],['stock','المخزن'],['eng','الزيارات'],['exp','الحسابات'],['more','المزيد']];
   $('#tabs').innerHTML=tabs.map(function(t){
     return '<button class="tab" data-act="go" data-view="'+t[0]+'"'+(view===t[0]?' aria-current="page"':'')+'><span>'+esc(t[1])+(t[0]==='short'&&n?'<i class="badge">'+n+'</i>':'')+'</span></button>';
   }).join('');
